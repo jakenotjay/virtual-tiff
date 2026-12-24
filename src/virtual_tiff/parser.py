@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import sys
 import warnings
 from typing import TYPE_CHECKING, Any, Iterable, Literal, Tuple
 
@@ -270,8 +271,13 @@ def _get_codecs(
     if ifd.predictor == 2:
         codecs.append(HorizontalDeltaCodec())
     elif ifd.predictor == 3:
-        codec = FloatPredCodec(dtype=dtype.str, shape=chunks)
-        codecs.append(codec)
+        # Predictor 3 stores byte planes most-significant first in either byte
+        # order. BytesCodec must not swap them before they are decoded, so both
+        # codecs use the array's own byte order.
+        dtype = dtype.newbyteorder("=")
+        codecs.append(FloatPredCodec(dtype=dtype.str, shape=chunks))
+        if ifd.planar_configuration != 1 or ifd.samples_per_pixel == 1:
+            endian = sys.byteorder
     compression = ifd.compression
     if ifd.planar_configuration == 1 and ifd.samples_per_pixel > 1:
         codecs.append(TransposeCodec(order=(0, *tuple(range(1, len(shape)))[::-1])))

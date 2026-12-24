@@ -55,6 +55,26 @@ def test_chunky_rgb_load_against_rioxarray(chunky_rgb_file):
     np.testing.assert_array_equal(ds["0"].data.squeeze(), expected.data.squeeze())
 
 
+@pytest.mark.parametrize("endianness", ["BIG", "LITTLE"])
+@pytest.mark.parametrize("dtype", ["float32", "float64"])
+def test_floating_point_predictor(tmp_path, endianness, dtype):
+    filepath = tmp_path / "predictor_3.tif"
+    data = np.random.default_rng(0).random((32, 32)).astype(dtype)
+    xr.DataArray(data, dims=("y", "x")).rio.to_raster(
+        filepath,
+        driver="GTiff",
+        TILED="YES",
+        BLOCKXSIZE=16,
+        BLOCKYSIZE=16,
+        COMPRESS="LZW",
+        PREDICTOR=3,
+        ENDIANNESS=endianness,
+    )
+    registry = ObjectStoreRegistry({"file://": LocalStore()})
+    ds = loadable_dataset(f"file://{filepath}", registry=registry)
+    np.testing.assert_array_equal(ds["0"].data.squeeze(), data)
+
+
 @pytest.mark.parametrize("mask_and_scale", [True, False])
 @pytest.mark.parametrize("filename", github_examples())
 def test_load_dataset_against_rioxarray(filename, mask_and_scale):
